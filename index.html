@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pin Practice">
+<meta name="theme-color" content="#1a2233">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Bowling Pin Practice</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; background: #1a2233; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: #1a2233;
+    color: #eef1f7;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    /* Respect the Dynamic Island, status bar and home indicator on iPhone Pro models */
+    padding: calc(env(safe-area-inset-top) + 16px)
+             calc(env(safe-area-inset-right) + 16px)
+             calc(env(safe-area-inset-bottom) + 40px)
+             calc(env(safe-area-inset-left) + 16px);
+    min-height: 100vh;
+    min-height: 100dvh;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 4px 0 2px;
+    letter-spacing: 0.3px;
+  }
+  .sub {
+    color: #9aa5bd;
+    font-size: 14px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  .lane {
+    background: radial-gradient(ellipse at center, #3a2a1a 0%, #241a10 70%);
+    border-radius: 12px;
+    padding: 30px 20px 20px;
+    width: 100%;
+    max-width: 360px;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.5);
+  }
+  svg { width: 100%; height: auto; display: block; }
+
+  .pin-standing {
+    fill: #f4f1e8;
+    stroke: #b8b09a;
+    stroke-width: 2;
+  }
+  .pin-down {
+    fill: #4a5064;
+    stroke: #333a4a;
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+
+  .panel {
+    margin-top: 26px;
+    width: 100%;
+    max-width: 360px;
+    background: #232c42;
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .panel h2 {
+    font-size: 15px;
+    margin: 0 0 12px;
+    color: #c9d1e6;
+    font-weight: 600;
+  }
+  .checkboxes {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  .cb-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 0;
+    min-height: 52px;
+    border-radius: 8px;
+    background: #1a2233;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s, transform 0.1s;
+    font-size: 14px;
+    font-weight: 700;
+    color: #dfe4f0;
+    border: 2px solid transparent;
+  }
+  .cb-item:hover { background: #2a3550; }
+  .cb-item:active { transform: scale(0.95); }
+  .cb-item.selected {
+    background: #4a90e2;
+    border-color: #7fb2f0;
+    color: #ffffff;
+  }
+
+  .actions {
+    margin-top: 18px;
+    display: flex;
+    gap: 10px;
+  }
+  button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  button:active { transform: scale(0.97); }
+  #submitBtn {
+    background: #4a90e2;
+    color: white;
+  }
+  #newBtn {
+    background: #3a4560;
+    color: #dfe4f0;
+  }
+
+  #result {
+    margin-top: 16px;
+    padding: 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+    display: none;
+  }
+  #result.correct { background: #1e3d2a; border: 1px solid #2e7d4f; color: #b7f0c8; display: block; }
+  #result.incorrect { background: #3d1e1e; border: 1px solid #7d2e2e; color: #f0b7b7; display: block; }
+
+  .score {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #9aa5bd;
+  }
+</style>
+</head>
+<body>
+
+  <h1>🎳 Pin Position Practice</h1>
+  <div class="sub">Study the standing pins, then check the numbers you remember.</div>
+
+  <div class="lane">
+    <svg viewBox="0 0 260 300" id="pinSvg"></svg>
+  </div>
+
+  <div class="panel">
+    <h2>Which pins are standing?</h2>
+    <div class="checkboxes" id="checkboxes"></div>
+    <div class="actions">
+      <button id="submitBtn">Submit</button>
+    </div>
+    <div id="result"></div>
+    <div class="score" id="score">Score: 0 correct / 0 attempts</div>
+  </div>
+
+<script>
+// Standard 10-pin triangle positions (x, y) in SVG coords, back row to front
+// Layout: row1 (back) 7 8 9 10 | row2: 4 5 6 | row3: 2 3 | row4 (front): 1
+const positions = {
+  7:  {x: 40,  y: 40},
+  8:  {x: 100, y: 40},
+  9:  {x: 160, y: 40},
+  10: {x: 220, y: 40},
+  4:  {x: 70,  y: 110},
+  5:  {x: 130, y: 110},
+  6:  {x: 190, y: 110},
+  2:  {x: 100, y: 180},
+  3:  {x: 160, y: 180},
+  1:  {x: 130, y: 250}
+};
+
+let standingPins = [];
+let correctCount = 0;
+let totalCount = 0;
+
+function randomPinSet() {
+  const n = Math.floor(Math.random() * 3) + 1; // 1 to 3 pins
+  const all = Object.keys(positions).map(Number);
+  const shuffled = all.sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, n).sort((a, b) => a - b);
+}
+
+function drawPin(num, isStanding) {
+  const {x, y} = positions[num];
+  const cls = isStanding ? 'pin-standing' : 'pin-down';
+  return `
+    <g transform="translate(${x},${y})">
+      <ellipse cx="0" cy="20" rx="15" ry="6" opacity="0.25" fill="#000" stroke="none"/>
+      <circle cx="0" cy="0" r="18" class="${cls}"/>
+    </g>
+  `;
+}
+
+function renderPins() {
+  const svg = document.getElementById('pinSvg');
+  let html = '';
+  for (let i = 1; i <= 10; i++) {
+    html += drawPin(i, standingPins.includes(i));
+  }
+  svg.innerHTML = html;
+}
+
+function renderCheckboxes() {
+  const container = document.getElementById('checkboxes');
+  let html = '';
+  for (let i = 1; i <= 10; i++) {
+    html += `<div class="cb-item" id="cb-${i}" data-selected="false">${i}</div>`;
+  }
+  container.innerHTML = html;
+
+  for (let i = 1; i <= 10; i++) {
+    document.getElementById(`cb-${i}`).addEventListener('click', function() {
+      const isSelected = this.dataset.selected === 'true';
+      this.dataset.selected = isSelected ? 'false' : 'true';
+      this.classList.toggle('selected', !isSelected);
+    });
+  }
+}
+
+function newSetup(preserveResult) {
+  standingPins = randomPinSet();
+  renderPins();
+  renderCheckboxes();
+  if (!preserveResult) {
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('result').className = '';
+  }
+}
+
+function checkAnswer() {
+  const selected = [];
+  for (let i = 1; i <= 10; i++) {
+    if (document.getElementById(`cb-${i}`).dataset.selected === 'true') selected.push(i);
+  }
+  const selectedSorted = selected.slice().sort((a,b) => a-b);
+  const correctSorted = standingPins.slice().sort((a,b) => a-b);
+  const isCorrect = JSON.stringify(selectedSorted) === JSON.stringify(correctSorted);
+
+  totalCount++;
+  if (isCorrect) correctCount++;
+
+  const result = document.getElementById('result');
+  result.className = isCorrect ? 'correct' : 'incorrect';
+  result.style.display = 'block';
+  if (isCorrect) {
+    result.textContent = `✅ Correct! Standing pins were: ${correctSorted.join(', ')}`;
+  } else {
+    result.textContent = `❌ Not quite. Standing pins were: ${correctSorted.join(', ')}. You picked: ${selectedSorted.length ? selectedSorted.join(', ') : 'none'}`;
+  }
+
+  document.getElementById('score').textContent = `Score: ${correctCount} correct / ${totalCount} attempts`;
+
+  // Instantly move to a new formation, but keep the result popup on screen
+  newSetup(true);
+}
+
+document.getElementById('submitBtn').addEventListener('click', checkAnswer);
+
+newSetup();
+</script>
+
+</body>
+</html>
